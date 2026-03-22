@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Deep Space Scientific Core - Next Level</title>
+
+<style>
+body { margin:0; overflow:hidden; background:#000; font-family:monospace; color:#0f0;}
+#overlay { position:absolute; top:10px; left:10px; z-index:10; background:rgba(0,0,0,0.4); padding:10px; border-radius:5px;}
+canvas { display:block;}
+</style>
+</head>
+
+<body>
+
+<div id="overlay">
+Mode: <span id="mode">DORMANT</span> |
+Entropy: <span id="entropy">0</span>
+</div>
+
+<script type="module">
+
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+
+// ------------------------
+// Entropy Engine
+// ------------------------
+class EntropyEngine {
+
+constructor(){
+this.entropy=0;
+this.targetEntropy=0;
+this.interactionScore=0;
+}
+
+update(delta){
+
+this.targetEntropy=Math.min(Math.max(this.interactionScore/100,0),1);
+this.entropy+=(this.targetEntropy-this.entropy)*2.0*delta;
+
+}
+
+increase(v){ this.interactionScore+=v;}
+decrease(v){ this.interactionScore-=v;}
+
+get value(){ return this.entropy;}
+
+get mode(){
+
+if(this.entropy<0.25) return "DORMANT";
+if(this.entropy<0.5) return "OBSERVING";
+if(this.entropy<0.75) return "ANALYZING";
+return "DOMINANT";
+
+}
+
+}
+
+
+// ------------------------
+// Interaction Tracker
+// ------------------------
+class InteractionTracker{
+
+constructor(entropyEngine){
+
+this.entropyEngine=entropyEngine;
+
+this.lastMouseX=0;
+this.lastMouseY=0;
+this.lastTime=performance.now();
+
+window.addEventListener("mousemove",this.onMouseMove.bind(this));
+
+}
+
+onMouseMove(e){
+
+const now=performance.now();
+const delta=now-this.lastTime;
+
+const dx=e.clientX-this.lastMouseX;
+const dy=e.clientY-this.lastMouseY;
+
+const speed=Math.sqrt(dx*dx+dy*dy)/delta;
+
+if(speed<0.5) this.entropyEngine.increase(0.8);
+else this.entropyEngine.decrease(0.5);
+
+this.lastMouseX=e.clientX;
+this.lastMouseY=e.clientY;
+this.lastTime=now;
+
+}
+
+}
+
+
+// ------------------------
+// Base Ring
+// ------------------------
+class BaseRing{
+
+constructor(entropyEngine){
+
+this.entropyEngine=entropyEngine;
+
+const geo=new THREE.TorusGeometry(1.5,0.05,16,100);
+
+const mat=new THREE.MeshBasicMaterial({
+color:0x3355aa,
+wireframe:true
+});
+
+this.mesh=new THREE.Mesh(geo,mat);
+
+}
+
+update(){
+
+this.mesh.rotation.y+=0.01*this.entropyEngine.value;
+
+}
+
+}
+
+
+// ------------------------
+// Inner Lattice
+// ------------------------
+class InnerLattice{
+
+constructor(entropyEngine){
+
+this.entropyEngine=entropyEngine;
+
+const geo=new THREE.IcosahedronGeometry(0.8,2);
+
+const mat=new THREE.MeshBasicMaterial({
+color:0x3399ff,
+wireframe:true
+});
+
+this.mesh=new THREE.Mesh(geo,mat);
+
+}
+
+update(){
+
+this.mesh.rotation.x+=0.003;
+this.mesh.rotation.y+=0.003;
+
+}
+
+}
+
+
+// ------------------------
+// Volumetric Particles
+// ------------------------
+class VolumetricField{
+
+constructor(entropyEngine){
+
+this.entropyEngine=entropyEngine;
+
+const count=4000;
+
+const positions=new Float32Array(count*3);
+
+for(let i=0;i<count;i++){
+
+const r=Math.random()*2;
+const theta=Math.random()*Math.PI*2;
+const phi=Math.acos((Math.random()*2)-1);
+
+positions[i*3]=r*Math.sin(phi)*Math.cos(theta);
+positions[i*3+1]=r*Math.sin(phi)*Math.sin(theta);
+positions[i*3+2]=r*Math.cos(phi);
+
+}
+
+const geo=new THREE.BufferGeometry();
+geo.setAttribute('position',new THREE.BufferAttribute(positions,3));
+
+const mat=new THREE.PointsMaterial({
+size:0.02,
+color:0x4477ff,
+transparent:true,
+opacity:0.5
+});
+
+this.points=new THREE.Points(geo,mat);
+
+}
+
+update(){}
+
+}
+
+
+// ------------------------
+// Signal Lines
+// ------------------------
+class SignalVectors{
+
+constructor(entropyEngine){
+
+this.entropyEngine=entropyEngine;
+
+const count=30;
+
+const positions=new Float32Array(count*6);
+
+for(let i=0;i<count;i++){
+
+const start=new THREE.Vector3(
+Math.random()-0.5,
+Math.random()-0.5,
+Math.random()-0.5
+).normalize().multiplyScalar(Math.random()*1.5);
+
+const end=start.clone().add(
+new THREE.Vector3(
+Math.random()-0.5,
+Math.random()-0.5,
+Math.random()-0.5
+).multiplyScalar(0.4)
+);
+
+positions.set([start.x,start.y,start.z],i*6);
+positions.set([end.x,end.y,end.z],i*6+3);
+
+}
+
+const geo=new THREE.BufferGeometry();
+geo.setAttribute('position',new THREE.BufferAttribute(positions,3));
+
+const mat=new THREE.LineBasicMaterial({
+color:0x66aaff,
+transparent:true,
+opacity:0.5
+});
+
+this.lines=new THREE.LineSegments(geo,mat);
+
+}
+
+update(){
+
+this.lines.rotation.y+=0.001;
+
+}
+
+}
+
+// ------------------------
+// PARTICLE EYE FINAL
+// ------------------------
+class ParticleEye{
+
+constructor(entropyEngine){
+
+this.entropyEngine=entropyEngine;
+this.visibleTime=0;
+
+this.mouseX=0;
+this.mouseY=0;
+
+window.addEventListener("mousemove",(e)=>{
+
+this.mouseX=(e.clientX/window.innerWidth-0.5)*2;
+this.mouseY=(e.clientY/window.innerHeight-0.5)*2;
+
+});
+
+const count=2500;
+const positions=new Float32Array(count*3);
+
+for(let i=0;i<count;i++){
+
+const t=Math.random()*Math.PI*2;
+const r=0.9+Math.random()*0.2;
+
+const x=r*Math.cos(t);
+const y=0.35*Math.sin(t);
+
+positions[i*3]=x;
+positions[i*3+1]=y;
+positions[i*3+2]=(Math.random()-0.5)*0.05;
+
+}
+
+const geo=new THREE.BufferGeometry();
+geo.setAttribute("position",new THREE.BufferAttribute(positions,3));
+
+const mat=new THREE.ShaderMaterial({
+
+transparent:true,
+depthWrite:false,
+blending:THREE.AdditiveBlending,
+
+uniforms:{
+uTime:{value:0},
+uOpacity:{value:0},
+uBlink:{value:0}
+},
+
+vertexShader:`
+
+uniform float uTime;
+uniform float uBlink;
+
+void main(){
+
+vec3 pos=position;
+
+float pulse=sin(uTime*3.0)*0.02;
+pos+=normalize(pos)*pulse;
+
+pos.y*=1.0-uBlink;
+
+vec4 mvPosition=modelViewMatrix*vec4(pos,1.0);
+
+gl_PointSize=3.0;
+
+gl_Position=projectionMatrix*mvPosition;
+
+}
+`,
+
+fragmentShader:`
+
+uniform float uOpacity;
+
+void main(){
+
+float dist=length(gl_PointCoord-vec2(0.5));
+float alpha=smoothstep(0.5,0.0,dist);
+
+vec3 color=vec3(0.3,0.6,1.0);
+
+gl_FragColor=vec4(color,alpha*uOpacity);
+
+}
+
+`
+
+});
+
+this.points=new THREE.Points(geo,mat);
+this.material=mat;
+
+
+// pupil
+
+const pupilGeo=new THREE.CircleGeometry(0.12,32);
+
+const pupilMat=new THREE.MeshBasicMaterial({
+color:0x000000
+});
+
+this.pupil=new THREE.Mesh(pupilGeo,pupilMat);
+
+}
+
+update(delta){
+
+this.material.uniforms.uTime.value+=delta;
+
+
+// entropy activation
+
+if(this.entropyEngine.value>0.65){
+this.visibleTime+=delta;
+}else{
+this.visibleTime=0;
+}
+
+
+// visibility
+
+if(this.visibleTime>0 && this.visibleTime<25){
+this.material.uniforms.uOpacity.value=1;
+this.pupil.visible=true;
+}else{
+this.material.uniforms.uOpacity.value=0;
+this.pupil.visible=false;
+}
+
+
+// blink animation
+
+const blink=Math.abs(Math.sin(performance.now()*0.002))*0.7;
+
+this.material.uniforms.uBlink.value=blink;
+
+
+// pupil follow mouse
+
+this.pupil.position.x=this.mouseX*0.25;
+this.pupil.position.y=-this.mouseY*0.15;
+
+}
+
+}
+
+
+// ------------------------
+// Scene Setup
+// ------------------------
+
+const entropy=new EntropyEngine();
+const tracker=new InteractionTracker(entropy);
+
+const scene=new THREE.Scene();
+
+const camera=new THREE.PerspectiveCamera(
+60,
+window.innerWidth/window.innerHeight,
+0.1,
+100
+);
+
+camera.position.z=5;
+
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(window.innerWidth,window.innerHeight);
+
+document.body.appendChild(renderer.domElement);
+
+
+// objects
+
+const ring=new BaseRing(entropy);
+const lattice=new InnerLattice(entropy);
+const field=new VolumetricField(entropy);
+const signals=new SignalVectors(entropy);
+const eye=new ParticleEye(entropy);
+
+scene.add(
+ring.mesh,
+lattice.mesh,
+field.points,
+signals.lines,
+eye.points,
+eye.pupil
+);
+
+
+// overlay
+
+const overlayMode=document.getElementById("mode");
+const overlayEntropy=document.getElementById("entropy");
+
+
+// animation
+
+const clock=new THREE.Clock();
+
+function animate(){
+
+const delta=clock.getDelta();
+
+entropy.update(delta);
+
+ring.update();
+lattice.update();
+field.update();
+signals.update();
+eye.update(delta);
+
+overlayMode.textContent=entropy.mode;
+overlayEntropy.textContent=entropy.value.toFixed(2);
+
+renderer.render(scene,camera);
+
+requestAnimationFrame(animate);
+
+}
+
+animate();
+
+</script>
+</body>
+</html>
